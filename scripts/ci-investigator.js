@@ -21,6 +21,8 @@ const {
 const SHA = /^[0-9a-f]{40}$/i;
 const TEST_FILE = /^js\/(?:[a-zA-Z0-9_.-]+\/)*[a-zA-Z0-9_.-]+\.test\.js$/;
 const CONFIGURATIONS = ["base", "first", "second-only", "combined"];
+const MAX_REPLAY_COMMITS = 10;
+const MAX_CANDIDATES = 30;
 
 function runCommand(command, args, cwd, options = {}) {
     const env = { ...process.env };
@@ -65,7 +67,7 @@ function validatePair(repo, base, first, second) {
     ]).split(/\r?\n/);
     if (
         chain.length < 2 ||
-        chain.length > 10 ||
+        chain.length > MAX_REPLAY_COMMITS ||
         chain[0] !== first ||
         chain[chain.length - 1] !== second
     ) {
@@ -101,6 +103,99 @@ async function githubRequest(endpoint, token, binary = false) {
     });
     if (!response.ok) throw new Error("GitHub request failed (HTTP " + response.status + ").");
     return binary ? Buffer.from(await response.arrayBuffer()) : response.json();
+}
+
+function rankCandidates(history, tests, failingFiles, greenSha) {
+    const testPaths = new Set(tests);
+    const implementationPaths = new Set(
+        tests.map(file => file.replace("/__tests__/", "/").replace(/\.test\.js$/, ".js"))
+    );
+    const failingSourcePaths = new Set(
+        failingFiles.filter(
+            file => file.startsWith("js/") && file.endsWith(".js") && !file.includes("/__tests__/")
+        )
+    );
+    return history
+        .map(candidate => {
+            const evidence = {
+                failingTests: candidate.files.filter(file => testPaths.has(file)),
+                relatedImplementation: candidate.files.filter(file =>
+                    implementationPaths.has(file)
+                ),
+                sharedSource: candidate.files.filter(file => failingSourcePaths.has(file)),
+                lastGreen: candidate.sha === greenSha
+            };
+            return {
+                sha: candidate.sha,
+                subject: candidate.subject,
+                distance: candidate.distance,
+                replayable: candidate.distance < MAX_REPLAY_COMMITS,
+                evidence
+            };
+        })
+        .sort(
+            (a, b) =>
+                b.evidence.failingTests.length - a.evidence.failingTests.length ||
+                b.evidence.relatedImplementation.length - a.evidence.relatedImplementation.length ||
+                Number(b.evidence.lastGreen) - Number(a.evidence.lastGreen) ||
+                b.evidence.sharedSource.length - a.evidence.sharedSource.length ||
+                a.distance - b.distance
+        );
+}
+
+function selectCandidate(ranked) {
+    const selectedIndex = ranked.findIndex(candidate => candidate.replayable);
+    if (selectedIndex === -1) throw new Error("No candidate fits the bounded replay history.");
+    return {
+        method: "automatic",
+        selected: ranked[selectedIndex].sha,
+        deferred: ranked.slice(0, selectedIndex).map(candidate => candidate.sha),
+        ranked
+    };
+}
+
+function parseCandidateHistory(output) {
+    return output
+        .split("\x1e")
+        .filter(Boolean)
+        .map(record => {
+            const [sha, parents, subject, ...paths] = record.split("\0");
+            if (!SHA.test(sha)) throw new Error("Malformed Git history record.");
+            const files = paths
+                .map((file, index) => (index === 0 ? file.replace(/^\r?\n/, "") : file))
+                .filter(Boolean);
+            return { sha, parents: parents ? parents.split(" ") : [], subject, files };
+        });
+}
+
+function discoverCandidates(repo, second, tests, greenSha) {
+    const history = parseCandidateHistory(
+        git(repo, [
+            "log",
+            "--first-parent",
+            "--max-count=" + (MAX_CANDIDATES + 1),
+            "--format=%x1e%H%x00%P%x00%s",
+            "--name-only",
+            "-z",
+            "--no-renames",
+            second
+        ])
+    );
+    if (!history.length || history[0].parents.length !== 1) {
+        throw new Error("The failed commit must have one parent.");
+    }
+    const candidates = [];
+    for (const item of history.slice(1)) {
+        // Replays cannot cross a merge or root commit.
+        if (item.parents.length !== 1) break;
+        candidates.push({
+            sha: item.sha,
+            subject: item.subject,
+            distance: candidates.length + 1,
+            files: item.files
+        });
+    }
+    return rankCandidates(candidates, tests, history[0].files, greenSha);
 }
 
 async function discoverIncident(repo, runId, explicitTests, token, firstOverride) {
@@ -150,15 +245,22 @@ async function discoverIncident(repo, runId, explicitTests, token, firstOverride
             ...new Set(manifest.failures.filter(item => item.job === "Jest").map(item => item.file))
         ];
     }
-    const first = commit(repo, firstOverride || green.head_sha);
+    validateTestPaths(tests);
+    const second = commit(repo, run.head_sha);
+    const ranked = discoverCandidates(repo, second, tests, green.head_sha);
+    const selection = firstOverride
+        ? { method: "manual", selected: commit(repo, firstOverride), deferred: [], ranked }
+        : selectCandidate(ranked);
+    const first = selection.selected;
     return {
         base: singleParent(repo, first),
         first,
-        second: run.head_sha,
+        second,
         tests,
         runUrl: run.html_url,
         lastGreenUrl: green.html_url,
-        expectedFailures
+        expectedFailures,
+        selection
     };
 }
 
@@ -323,6 +425,41 @@ function formatReport(report) {
                 (result.durationMs / 1000).toFixed(1) +
                 " |"
         );
+    }
+    if (report.incident.selection) {
+        const selection = report.incident.selection;
+        lines.push("", "## Candidate selection", "", "Method: " + selection.method, "");
+        const displayed = selection.ranked.filter(
+            (candidate, index) => index < 5 || candidate.sha === selection.selected
+        );
+        for (const candidate of displayed) {
+            const evidence = candidate.evidence;
+            const reasons = [
+                ...evidence.failingTests.map(file => "edited failing test " + file),
+                ...evidence.relatedImplementation.map(
+                    file => "edited corresponding implementation " + file
+                ),
+                ...evidence.sharedSource.map(file => "shares source changes in " + file),
+                ...(evidence.lastGreen ? ["last green commit"] : [])
+            ];
+            lines.push(
+                "- " +
+                    candidate.sha.slice(0, 12) +
+                    " " +
+                    candidate.subject +
+                    ": " +
+                    (reasons.length ? reasons.join("; ") : "recent history only") +
+                    (candidate.replayable ? "" : " (outside replay limit)") +
+                    (candidate.sha === selection.selected ? " [selected]" : "")
+            );
+        }
+        if (selection.deferred.length) {
+            lines.push(
+                "",
+                "Higher-ranked candidates outside the replay limit: " +
+                    selection.deferred.join(", ")
+            );
+        }
     }
     lines.push("", "## Reproduced assertions", "");
     for (const failure of report.results[3].manifest?.failures || []) {
@@ -577,6 +714,9 @@ module.exports = {
     findSourceHints,
     formatReport,
     discoverIncident,
+    rankCandidates,
+    selectCandidate,
+    parseCandidateHistory,
     validatePair,
     validateTestPaths,
     checkDependencyFiles

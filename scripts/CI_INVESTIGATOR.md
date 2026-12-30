@@ -63,13 +63,44 @@ The commands were:
 
     node scripts/ci-investigator.js --run-id 51205969267 --first 7cb4314221cef466ce75aaa4018ebc7221b06255 --deps <older-dependency-checkout> --out <existing-output-directory>
 
-The second command explicitly selects the known test PR #11210; the tool retained three intervening commits in the background, and the combined state was the actual failed CI commit from PR #10296. This demonstrates the non-consecutive replay but does not establish automatic discovery of that earlier candidate.
+The second command explicitly selects the known test PR #11210; the tool retained three intervening commits in the background, and the combined state was the actual failed CI commit from PR #10296. This was the original non-consecutive replay, with the earlier candidate provided manually. The automatic discovery benchmark below subsequently selects the same candidate without an override.
 
-Across the four historical incidents, all seven original failing assertions were reproduced with identical normalized error fingerprints. The repository-wide test run after the prototype changes passed 404 suites (22,275 tests). Further evaluation should measure candidate selection, checkout overhead and diagnosis time against a manual workflow.
+Across the four historical incidents, all seven original failing assertions were reproduced with identical normalized error fingerprints. The repository-wide test run after the prototype changes passed 404 suites (22,275 tests). Further evaluation should measure checkout overhead and diagnosis time against a manual workflow.
+
+## Automatic candidate discovery
+
+Given a failed master run, the investigator reads up to 30 preceding single-parent commits and their changed file paths in one Git command. Candidates are ranked by:
+
+1. Changes to the failing test files.
+2. Changes to the corresponding implementation files, inferred from test filenames.
+3. The last green commit as a fallback.
+4. Shared production source paths with the failing commit.
+5. Recency when other evidence is tied.
+
+The JSON report includes the ranking, the selected commit, and the evidence for each candidate. The Markdown report displays the highest-ranked candidates. Ranking is a hypothesis to guide replay; the test experiments establish whether an interaction is reproduced.
+
+The replay remains bounded to ten commits. Higher-ranked candidates beyond that boundary are explicitly reported as deferred, while the best eligible candidate is tested. This prevents an unbounded search and makes the limitations visible.
+
+Discovery checks on the four historical incidents produced:
+
+| Incident | Automatically selected candidate | Evidence                                                                                           |
+| -------- | -------------------------------- | -------------------------------------------------------------------------------------------------- |
+| #12015   | #11368                           | Failing test and corresponding implementation                                                      |
+| #11905   | #11726                           | Last green fallback                                                                                |
+| #11451   | #11336                           | Last green fallback; #11159 was ranked first but was 22 commits earlier, outside the replay budget |
+| #11579   | #11210                           | Failing test file modified four commits earlier                                                    |
+
+The 31-EDO incident can now be investigated without a manual candidate SHA:
+
+    node scripts/ci-investigator.js --run-id 51205969267 --deps <older-dependency-checkout> --out <existing-output-directory>
+
+The complete automatic 31-EDO replay was rerun successfully with no `--first` override. It selected #11210, retained the three background commits, and reproduced the original failure with an exact CI fingerprint match (1/1). The four configurations again produced 168/0, 187/0, 168/0 and 186/1 passed/failed assertions.
+
+After adding candidate discovery, all ten investigator regression tests and all 404 repository test suites (22,279 tests) passed.
 
 ## Prototype boundaries
 
-- The replay supports two selected commits in a first-parent chain of at most ten single-parent commits. The first candidate defaults to the last earlier green run; use an explicit `--first` SHA to investigate an earlier change. The combined and first-candidate states correspond to actual recorded Git history; a conflict in a reconstructed state is inconclusive.
+- The replay supports two selected commits in a first-parent chain of at most ten single-parent commits. The first candidate is selected automatically from the bounded ranking; use an explicit `--first` SHA to override it. The combined and first-candidate states correspond to actual recorded Git history; a conflict in a reconstructed state is inconclusive.
 - Test execution is local and intended only for trusted historical commits. Git worktrees provide filesystem separation, not a security sandbox. Untrusted fork code and arbitrary dependency installation are out of scope.
 - Tests are focused Jest suites, not full CI. A confirmed interaction is limited to the tests and exact configurations evaluated.
 - Existing dependency installations are reused only when both package files match byte-for-byte. This avoids installing new versions during replay.

@@ -8,6 +8,9 @@ const {
     classify,
     matchCiFailures,
     propertyReferences,
+    rankCandidates,
+    selectCandidate,
+    parseCandidateHistory,
     validateTestPaths
 } = require("../ci-investigator");
 const { hashId } = require("../../.github/scripts/pr-ci-comparison");
@@ -87,6 +90,87 @@ describe("CI incident investigator", () => {
         });
         expect(added.has("inDuplicate")).toBe(true);
         expect(added.has("singer")).toBe(false);
+    });
+
+    it("parses the NUL-delimited history and preserves filenames containing spaces", () => {
+        const first = "a".repeat(40);
+        const second = "b".repeat(40);
+        const parent = "c".repeat(40);
+        const records = parseCandidateHistory(
+            "\x1e" +
+                first +
+                "\0" +
+                second +
+                "\0subject with\ta tab\0\njs/file with spaces.js\0" +
+                "\x1e" +
+                second +
+                "\0" +
+                parent +
+                "\0empty change\0"
+        );
+        expect(records).toEqual([
+            {
+                sha: first,
+                parents: [second],
+                subject: "subject with\ta tab",
+                files: ["js/file with spaces.js"]
+            },
+            { sha: second, parents: [parent], subject: "empty change", files: [] }
+        ]);
+    });
+
+    describe("candidate ranking", () => {
+        const testFile = "js/turtleactions/__tests__/PitchActions.test.js";
+        const implementation = "js/turtleactions/PitchActions.js";
+        const candidate = (sha, distance, files) => ({ sha, distance, files, subject: sha });
+
+        it("prefers changes to the failing test over a newer green commit", () => {
+            const ranking = rankCandidates(
+                [
+                    candidate("green", 1, ["js/logo.js"]),
+                    candidate("implementation", 2, [implementation]),
+                    candidate("test-change", 4, [testFile])
+                ],
+                [testFile],
+                ["js/logo.js"],
+                "green"
+            );
+            expect(ranking.map(item => item.sha)).toEqual([
+                "test-change",
+                "implementation",
+                "green"
+            ]);
+            expect(selectCandidate(ranking).selected).toBe("test-change");
+            expect(ranking[0].evidence.failingTests).toEqual([testFile]);
+            expect(ranking[1].evidence.relatedImplementation).toEqual([implementation]);
+        });
+
+        it("reports a relevant older candidate outside the replay budget", () => {
+            const ranking = rankCandidates(
+                [candidate("green", 1, []), candidate("older-test-change", 22, [testFile])],
+                [testFile],
+                [],
+                "green"
+            );
+            expect(ranking[0].replayable).toBe(false);
+            expect(selectCandidate(ranking)).toMatchObject({
+                selected: "green",
+                deferred: ["older-test-change"]
+            });
+        });
+
+        it("uses the last green commit or recency when no direct evidence exists", () => {
+            const history = [candidate("recent", 1, ["js/logo.js"]), candidate("green", 3, [])];
+            expect(
+                selectCandidate(rankCandidates(history, [testFile], ["js/logo.js"], "green"))
+                    .selected
+            ).toBe("green");
+            expect(
+                selectCandidate(rankCandidates(history, [testFile], ["js/logo.js"], "missing"))
+                    .selected
+            ).toBe("recent");
+            expect(() => selectCandidate([])).toThrow(/No candidate/);
+        });
     });
 
     it("rejects paths outside the allowed repository test directory", () => {
