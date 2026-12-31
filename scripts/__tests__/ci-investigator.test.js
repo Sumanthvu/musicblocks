@@ -1,3 +1,4 @@
+/** @jest-environment node */
 /**
  * Music Blocks v3.8.0
  * Copyright (c) 2026 Sugar Labs
@@ -5,6 +6,8 @@
  */
 
 const {
+    main,
+    discoverIncident,
     classify,
     matchCiFailures,
     propertyReferences,
@@ -178,5 +181,34 @@ describe("CI incident investigator", () => {
         expect(() => validateTestPaths(["js/../outside.test.js"])).toThrow();
         expect(() => validateTestPaths(["--config"])).toThrow();
         expect(() => validateTestPaths([])).toThrow();
+    });
+});
+
+describe("automatic investigation entry points", () => {
+    it("rejects conflicting online and saved incident inputs before reading files", async () => {
+        await expect(main(["--incident-file", "missing.json", "--run-id", "123"])).rejects.toThrow(
+            /without other incident selection/
+        );
+    });
+
+    it("rejects a failed run from a different head repository", async () => {
+        const request = jest.spyOn(global, "fetch").mockResolvedValue({
+            ok: true,
+            json: async () => ({
+                name: "CI",
+                event: "push",
+                head_branch: "master",
+                conclusion: "failure",
+                head_repository: { full_name: "someone/musicblocks" }
+            })
+        });
+        try {
+            await expect(discoverIncident(".", "123", [], undefined)).rejects.toThrow(
+                /failed master push run/
+            );
+            expect(request).toHaveBeenCalledTimes(1);
+        } finally {
+            request.mockRestore();
+        }
     });
 });

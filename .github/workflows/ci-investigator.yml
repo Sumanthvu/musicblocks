@@ -1,0 +1,100 @@
+name: CI Failure Investigation
+
+on:
+    workflow_run:
+        workflows: ["CI"]
+        branches: [master]
+        types: [completed]
+    workflow_dispatch:
+        inputs:
+            run_id:
+                description: Failed master CI run ID
+                required: true
+                type: string
+
+permissions:
+    contents: read
+    actions: read
+
+concurrency:
+    group: ci-investigator-${{ github.event.workflow_run.id || inputs.run_id }}
+    cancel-in-progress: false
+
+jobs:
+    investigate:
+        if: >-
+            github.repository == 'sugarlabs/musicblocks' &&
+            ((github.event_name == 'workflow_run' &&
+              github.event.workflow_run.event == 'push' &&
+              github.event.workflow_run.head_branch == 'master' &&
+              github.event.workflow_run.head_repository.full_name == github.repository &&
+              github.event.workflow_run.conclusion == 'failure') ||
+             (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master'))
+        runs-on: ubuntu-latest
+        timeout-minutes: 25
+        steps:
+            - name: Checkout trusted investigator and master history
+              uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+              with:
+                  ref: master
+                  fetch-depth: 0
+                  persist-credentials: false
+
+            - name: Set up Node.js
+              uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+              with:
+                  node-version: "22"
+
+            - name: Discover original CI evidence
+              env:
+                  CI_INVESTIGATOR_TOKEN: ${{ github.token }}
+                  FAILED_RUN_ID: ${{ github.event.workflow_run.id || inputs.run_id }}
+              shell: bash
+              run: |
+                  mkdir -p "$RUNNER_TEMP/ci-investigation"
+                  node scripts/ci-investigator.js --run-id "$FAILED_RUN_ID" --discover-only \
+                      > "$RUNNER_TEMP/ci-investigation/incident.json" \
+                      2> "$RUNNER_TEMP/ci-investigation/discovery.log"
+
+            - name: Install matching dependencies without lifecycle scripts
+              shell: bash
+              run: |
+                  sha=$(node -p 'require(process.env.RUNNER_TEMP + "/ci-investigation/incident.json").second')
+                  git merge-base --is-ancestor "$sha" HEAD
+                  git worktree add --detach "$RUNNER_TEMP/ci-investigation-deps" "$sha"
+                  cd "$RUNNER_TEMP/ci-investigation-deps"
+                  npm ci --ignore-scripts
+
+            - name: Replay selected historical changes
+              shell: bash
+              run: |
+                  node scripts/ci-investigator.js \
+                      --incident-file "$RUNNER_TEMP/ci-investigation/incident.json" \
+                      --deps "$RUNNER_TEMP/ci-investigation-deps" \
+                      --out "$RUNNER_TEMP/ci-investigation"
+
+            - name: Publish investigation summary
+              if: always()
+              shell: bash
+              run: |
+                  report=$(find "$RUNNER_TEMP/ci-investigation" -mindepth 2 -maxdepth 2 -name report.md -print -quit 2>/dev/null || true)
+                  if [ -n "$report" ]; then
+                      cat "$report" >> "$GITHUB_STEP_SUMMARY"
+                  else
+                      echo "No replay report was produced. See the workflow steps and discovery log for the reason." >> "$GITHUB_STEP_SUMMARY"
+                  fi
+
+            - name: Upload diagnostic artifacts
+              if: always()
+              uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+              with:
+                  name: ci-investigation
+                  path: |
+                      ${{ runner.temp }}/ci-investigation/incident.json
+                      ${{ runner.temp }}/ci-investigation/discovery.log
+                      ${{ runner.temp }}/ci-investigation/mb-ci-investigator-*/report.json
+                      ${{ runner.temp }}/ci-investigation/mb-ci-investigator-*/report.md
+                      ${{ runner.temp }}/ci-investigation/mb-ci-investigator-*/*.jest.json
+                      ${{ runner.temp }}/ci-investigation/mb-ci-investigator-*/*.log
+                  retention-days: 14
+                  if-no-files-found: warn

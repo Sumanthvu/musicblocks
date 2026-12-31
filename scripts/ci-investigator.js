@@ -47,7 +47,8 @@ function git(repo, args) {
 }
 
 function commit(repo, ref) {
-    if (!SHA.test(ref)) throw new Error("Use an exact 40-character commit SHA.");
+    if (typeof ref !== "string" || !SHA.test(ref))
+        throw new Error("Use an exact 40-character commit SHA.");
     return git(repo, ["rev-parse", "--verify", ref + "^{commit}"]);
 }
 
@@ -206,6 +207,7 @@ async function discoverIncident(repo, runId, explicitTests, token, firstOverride
         run.name !== "CI" ||
         run.event !== "push" ||
         run.head_branch !== "master" ||
+        run.head_repository?.full_name !== "sugarlabs/musicblocks" ||
         run.conclusion !== "failure"
     ) {
         throw new Error("Select a failed master push run.");
@@ -633,6 +635,7 @@ async function main(args = process.argv.slice(2)) {
             "out": { type: "string", default: os.tmpdir() },
             "run-id": { type: "string" },
             "discover-only": { type: "boolean", default: false },
+            "incident-file": { type: "string" },
             "base": { type: "string" },
             "first": { type: "string" },
             "second": { type: "string" },
@@ -641,15 +644,32 @@ async function main(args = process.argv.slice(2)) {
     });
     const repo = path.resolve(values.repo);
 
-    const incident = values["run-id"]
-        ? await discoverIncident(
-              repo,
-              values["run-id"],
-              values.test,
-              process.env.CI_INVESTIGATOR_TOKEN,
-              values.first
-          )
-        : { base: values.base, first: values.first, second: values.second, tests: values.test };
+    if (
+        values["incident-file"] &&
+        (values["run-id"] || values.base || values.first || values.second || values.test.length)
+    ) {
+        throw new Error("Use --incident-file without other incident selection options.");
+    }
+    const incident = values["incident-file"]
+        ? JSON.parse(fs.readFileSync(path.resolve(values["incident-file"]), "utf8"))
+        : values["run-id"]
+          ? await discoverIncident(
+                repo,
+                values["run-id"],
+                values.test,
+                process.env.CI_INVESTIGATOR_TOKEN,
+                values.first
+            )
+          : { base: values.base, first: values.first, second: values.second, tests: values.test };
+    if (
+        values["incident-file"] &&
+        (!incident ||
+            !Array.isArray(incident.tests) ||
+            !Array.isArray(incident.expectedFailures) ||
+            !incident.expectedFailures.length)
+    ) {
+        throw new Error("Incident file must contain test paths and original CI failure evidence.");
+    }
     Object.assign(incident, validatePair(repo, incident.base, incident.first, incident.second));
     validateTestPaths(incident.tests);
     if (values["discover-only"]) {
@@ -708,6 +728,7 @@ if (require.main === module) {
 }
 
 module.exports = {
+    main,
     classify,
     matchCiFailures,
     propertyReferences,

@@ -107,3 +107,30 @@ After adding candidate discovery, all ten investigator regression tests and all 
 - No GitHub writes, PR creation, test rewrites or automated repairs are performed.
 
 The initial benchmark is [#12015](https://github.com/sugarlabs/musicblocks/issues/12015). The existing master alert and failure comparison infrastructure remain the source of CI incident metadata.
+
+## Automatic investigation (experimental workflow)
+
+The separate CI Failure Investigation workflow is designed to run after a failed
+trusted master push, once present on the upstream default branch. It retrieves
+the existing Jest manifest with an Actions read token, saves the validated
+incident, installs dependencies at the failed commit with lifecycle scripts
+disabled, then replays the incident without a token. The report appears in the
+workflow summary and the ci-investigation artifact. The manual dispatch accepts
+a historical failed master run ID. The workflow only runs on the upstream
+repository and does not create, update, or close tracking issues.
+
+To replay a previously discovered incident offline:
+
+    node scripts/ci-investigator.js --incident-file incident.json --deps <dependency-checkout> --out <existing-output-directory>
+
+An incident file must include original CI failure evidence. A missing manifest,
+unavailable dependency snapshot or unsupported history does not establish a
+cause. Inspect the discovery log or inconclusive report for details.
+
+The December 29 historical run was used to verify the new discovery-to-replay
+handoff locally. Discovery obtained two original CI assertion fingerprints,
+and a separate process with no CI investigator token reproduced the same
+assertions and fingerprints (2/2). The four configurations returned 76/0,
+76/0, 78/0 and 76/2 passed/failed assertions. The GitHub workflow itself
+requires deployment on the upstream default branch before its event trigger
+can be verified.
