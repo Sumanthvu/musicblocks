@@ -1,0 +1,405 @@
+{
+    "base": "f1ecd90ea168e6a80d35eef65811449efcee877a",
+    "first": "214ca3974e9b264ab239bd7d38e29379f2469681",
+    "second": "945b0020b99f5763b00bcf3709ec8608cd5a0f78",
+    "tests": [
+        "js/blocks/__tests__/FlowBlocks.test.js"
+    ],
+    "runUrl": "https://github.com/sugarlabs/musicblocks/actions/runs/52542256966",
+    "lastGreenUrl": "https://github.com/sugarlabs/musicblocks/actions/runs/52541262227",
+    "expectedFailures": [
+        {
+            "id": "jest :: js/blocks/__tests__/FlowBlocks.test.js :: FlowBlocks integration > DuplicateBlock stateful child queueing (#1309) > DuplicateFactorBlock.arg() reflects active single and nested DuplicateBlock factors",
+            "job": "Jest",
+            "file": "js/blocks/__tests__/FlowBlocks.test.js",
+            "title": "FlowBlocks integration > DuplicateBlock stateful child queueing (#1309) > DuplicateFactorBlock.arg() reflects active single and nested DuplicateBlock factors",
+            "kind": "assertion",
+            "key": "[\"assertion\",\"js/blocks/__tests__/FlowBlocks.test.js\",[\"FlowBlocks integration\",\"DuplicateBlock stateful child queueing (#1309)\"],\"DuplicateFactorBlock.arg() reflects active single and nested DuplicateBlock factors\"]",
+            "errorFingerprint": "700f4a55bce34337",
+            "errorPreview": "Expected: true, Received: undefined"
+        },
+        {
+            "id": "jest :: js/blocks/__tests__/FlowBlocks.test.js :: FlowBlocks integration > DuplicateBlock stateful child queueing (#1309) > queues stateful children (steppitch, incrementOne) individually with count = factor and disconnects siblings",
+            "job": "Jest",
+            "file": "js/blocks/__tests__/FlowBlocks.test.js",
+            "title": "FlowBlocks integration > DuplicateBlock stateful child queueing (#1309) > queues stateful children (steppitch, incrementOne) individually with count = factor and disconnects siblings",
+            "kind": "assertion",
+            "key": "[\"assertion\",\"js/blocks/__tests__/FlowBlocks.test.js\",[\"FlowBlocks integration\",\"DuplicateBlock stateful child queueing (#1309)\"],\"queues stateful children (steppitch, incrementOne) individually with count = factor and disconnects siblings\"]",
+            "errorFingerprint": "700f4a55bce34337",
+            "errorPreview": "Expected: true, Received: undefined"
+        }
+    ],
+    "selection": {
+        "method": "automatic",
+        "selected": "214ca3974e9b264ab239bd7d38e29379f2469681",
+        "deferred": [],
+        "ranked": [
+            {
+                "sha": "214ca3974e9b264ab239bd7d38e29379f2469681",
+                "subject": "fix(flow): play Backward in time inside Duplicate and Arpeggio (#11368)",
+                "distance": 1,
+                "replayable": true,
+                "evidence": {
+                    "failingTests": [
+                        "js/blocks/__tests__/FlowBlocks.test.js"
+                    ],
+                    "relatedImplementation": [
+                        "js/blocks/FlowBlocks.js"
+                    ],
+                    "sharedSource": [],
+                    "lastGreen": true
+                }
+            },
+            {
+                "sha": "f1ecd90ea168e6a80d35eef65811449efcee877a",
+                "subject": "fix(js-import): reject switch cases that fall through (#11305)",
+                "distance": 2,
+                "replayable": true,
+                "evidence": {
+                    "failingTests": [],
+                    "relatedImplementation": [],
+                    "sharedSource": [],
+                    "lastGreen": false
+                }
+            },
+            {
+                "sha": "238a2563804e3d2660ac756fd5bce875bf8fb1f3",
+                "subject": "test(git): initialize restore id fields in GitDropdownUI mock (#11905) (#11906)",
+                "distance": 3,
+                "replayable": true,
+                "evidence": {
+                    "failingTests": [],
+                    "relatedImplementation": [],
+                    "sharedSource": [],
+                    "lastGreen": false
+                }
+            },
+            {
+                "sha": "4cd365625b42852b9286d7fad05686f4abc39b69",
+                "subject": "refactor: name temperament layout and timing values (Related to #11231) (#11314)",
+                "distance": 4,
+                "replayable": true,
+                "evidence": {
+                    "failingTests": [],
+                    "relatedImplementation": [],
+                    "sharedSource": [],
+                    "lastGreen": false
+                }
+            },
+            {
+                "sha": "5eb0da1dda3497882541222b7207eb3b9302e3b4",
+                "subject": "fix: guard against disconnected pitch note slot in NumberBlocks (#11794)",
+                "distance": 5,
+                "replayable": true,
+                "evidence": {
+                    "failingTests": [],
+                    "relatedImplementation": [],
+                    "sharedSource": [],
+                    "lastGreen": false
+                }
+            },
+            {
+                "sha": "5658c1a9a11655a4dc0dbb8d0b47e4d4446dfccb",
+                "subject": "fix(i18n): correct Arabic help description (#11784)",
+                "distance": 6,
+                "replayable": true,
+                "evidence": {
+                    "failingTests": [],
+                    "relatedImplementation": [],
+                    "sharedSource": [],
+                    "lastGreen": false
+                }
+            },
+            {
+                "sha": "0d9d373f1b09931551054529a9adaaf02438f8ea",
+                "subject": "fix(scripts): sort traversal and track duplicate symbol exports (#11448)",
+                "distance": 7,
+                "replayable": true,
+                "evidence": {
+                    "failingTests": [],
+                    "relatedImplementation": [],
+                    "sharedSource": [],
+                    "lastGreen": false
+                }
+            },
+            {
+                "sha": "b22fca0f4a9aa3882d1af43b5fe55e88f006f390",
+                "subject": "fix(abc): preserve composite meter during import (#11770)",
+                "distance": 8,
+                "replayable": true,
+                "evidence": {
+                    "failingTests": [],
+                    "relatedImplementation": [],
+                    "sharedSource": [],
+                    "lastGreen": false
+                }
+            },
+            {
+                "sha": "3bd507ee26b4a5d66bf6c7413a3c2f74d898cb3e",
+                "subject": "fix(pitch): preserve explicit octave zero during execution (#11768)",
+                "distance": 9,
+                "replayable": true,
+                "evidence": {
+                    "failingTests": [],
+                    "relatedImplementation": [],
+                    "sharedSource": [],
+                    "lastGreen": false
+                }
+            },
+            {
+                "sha": "b4367799bb6da3d587082b446e1800242d795f6e",
+                "subject": "fix(planet): show local projects when the planet opens before the server answers (#11565)",
+                "distance": 10,
+                "replayable": false,
+                "evidence": {
+                    "failingTests": [],
+                    "relatedImplementation": [],
+                    "sharedSource": [],
+                    "lastGreen": false
+                }
+            },
+            {
+                "sha": "a5033e4ec53169c4324c3ead4cacb0afd6070e58",
+                "subject": "fix(practice): prevent stale tabs from overwriting Explorer Journal notes (#11634)",
+                "distance": 11,
+                "replayable": false,
+                "evidence": {
+                    "failingTests": [],
+                    "relatedImplementation": [],
+                    "sharedSource": [],
+                    "lastGreen": false
+                }
+            },
+            {
+                "sha": "bb4a36866f2c4c9f6004ebd681b2aa0216a6e4c2",
+                "subject": "fix(git): prevent false unsaved changes popup on commit switch and theme dialog (#11608)",
+                "distance": 12,
+                "replayable": false,
+                "evidence": {
+                    "failingTests": [],
+                    "relatedImplementation": [],
+                    "sharedSource": [],
+                    "lastGreen": false
+                }
+            },
+            {
+                "sha": "46dced7eed2e2914a8fbb5131a039f8f528c1c6c",
+                "subject": "fix(logo): keep On event actions queued when Stop runs (Fixes #11724) (#11726)",
+                "distance": 13,
+                "replayable": false,
+                "evidence": {
+                    "failingTests": [],
+                    "relatedImplementation": [],
+                    "sharedSource": [],
+                    "lastGreen": false
+                }
+            },
+            {
+                "sha": "988d937f50651b31e0b03bebca93af4c0b0b6ae4",
+                "subject": "fix(practice): require two real piano keys in level 10 (Fixes #11721) (#11722)",
+                "distance": 14,
+                "replayable": false,
+                "evidence": {
+                    "failingTests": [],
+                    "relatedImplementation": [],
+                    "sharedSource": [],
+                    "lastGreen": false
+                }
+            },
+            {
+                "sha": "be725478afa45789541c7f3e0506b14a810ffd2c",
+                "subject": "fix(reflection): block SVG, tag, attribute, and CSS escape XSS bypasses (#11003)",
+                "distance": 15,
+                "replayable": false,
+                "evidence": {
+                    "failingTests": [],
+                    "relatedImplementation": [],
+                    "sharedSource": [],
+                    "lastGreen": false
+                }
+            },
+            {
+                "sha": "dd317dcd2044ede2ff0279b4fb237b322415c9a2",
+                "subject": "fix: prevent GIF trails while preserving pen artwork (#11221)",
+                "distance": 16,
+                "replayable": false,
+                "evidence": {
+                    "failingTests": [],
+                    "relatedImplementation": [],
+                    "sharedSource": [],
+                    "lastGreen": false
+                }
+            },
+            {
+                "sha": "91713efc135a9ab511fc0836fed74a04a3660359",
+                "subject": "fix(musickeyboard): anchor MIDI pitch class at middle C in every EDO (#11740)",
+                "distance": 17,
+                "replayable": false,
+                "evidence": {
+                    "failingTests": [],
+                    "relatedImplementation": [],
+                    "sharedSource": [],
+                    "lastGreen": false
+                }
+            },
+            {
+                "sha": "8c013f86b41330dafdb94ab5c189f701ad2c6363",
+                "subject": "fix(heap): preserve access to existing entries beyond 1000 (#11730)",
+                "distance": 18,
+                "replayable": false,
+                "evidence": {
+                    "failingTests": [],
+                    "relatedImplementation": [],
+                    "sharedSource": [],
+                    "lastGreen": false
+                }
+            },
+            {
+                "sha": "f07646b0621fbb3207b87fd6a9faf7303b5a990c",
+                "subject": "fix(notation): write a pitch that Map Pitch to Drum plays as its drum (#11687)",
+                "distance": 19,
+                "replayable": false,
+                "evidence": {
+                    "failingTests": [],
+                    "relatedImplementation": [],
+                    "sharedSource": [],
+                    "lastGreen": false
+                }
+            },
+            {
+                "sha": "3a4d40aead6d3fe03c490ea6ecea05d77865a765",
+                "subject": "fix(timbre): sync add-filter state and guard double-click (Fixes #11453) (#11454)",
+                "distance": 20,
+                "replayable": false,
+                "evidence": {
+                    "failingTests": [],
+                    "relatedImplementation": [],
+                    "sharedSource": [],
+                    "lastGreen": false
+                }
+            },
+            {
+                "sha": "5a05e62894ab5d68cf1d6d2bf4fbbb2d5bf823dd",
+                "subject": "fix(tone): apply the volume clamp to an instrument set inside it (Fixes #11723) (#11725)",
+                "distance": 21,
+                "replayable": false,
+                "evidence": {
+                    "failingTests": [],
+                    "relatedImplementation": [],
+                    "sharedSource": [],
+                    "lastGreen": false
+                }
+            },
+            {
+                "sha": "adfa82aff8a9ccbfc0ff71f0a261d0d17f6afece",
+                "subject": "fix(rhythm): prevent nested Multiply Note Value from zeroing the beat factor (#11624)",
+                "distance": 22,
+                "replayable": false,
+                "evidence": {
+                    "failingTests": [],
+                    "relatedImplementation": [],
+                    "sharedSource": [],
+                    "lastGreen": false
+                }
+            },
+            {
+                "sha": "aa300647ffce3a1c14f3ec4b73b21a2575310af8",
+                "subject": "fix(grid): ignore musical staff overlays in Turtle Blocks mode (#11638)",
+                "distance": 23,
+                "replayable": false,
+                "evidence": {
+                    "failingTests": [],
+                    "relatedImplementation": [],
+                    "sharedSource": [],
+                    "lastGreen": false
+                }
+            },
+            {
+                "sha": "4c626c8f8182e43daa009de5299a1fec59f451f1",
+                "subject": "fix(rhythmruler): bound tap durations to tapped cell value (#11357)",
+                "distance": 24,
+                "replayable": false,
+                "evidence": {
+                    "failingTests": [],
+                    "relatedImplementation": [],
+                    "sharedSource": [],
+                    "lastGreen": false
+                }
+            },
+            {
+                "sha": "369c22ead6e11464922c87cbd58a4cf406b408d4",
+                "subject": "feat(jseditor): add a11y, help guard, and fix titlebar Tab order (#11180)",
+                "distance": 25,
+                "replayable": false,
+                "evidence": {
+                    "failingTests": [],
+                    "relatedImplementation": [],
+                    "sharedSource": [],
+                    "lastGreen": false
+                }
+            },
+            {
+                "sha": "b7c519f16fa846a5e69c3b25924a8272de43682c",
+                "subject": "fix(synth): track active effect-chain owner and use targeted disconnect (#11655)",
+                "distance": 26,
+                "replayable": false,
+                "evidence": {
+                    "failingTests": [],
+                    "relatedImplementation": [],
+                    "sharedSource": [],
+                    "lastGreen": false
+                }
+            },
+            {
+                "sha": "96948e1302146ccf82cd6fd3398dd281e144d962",
+                "subject": "fix(a11y): translate screen-reader labels for workspace blocks (#11137)",
+                "distance": 27,
+                "replayable": false,
+                "evidence": {
+                    "failingTests": [],
+                    "relatedImplementation": [],
+                    "sharedSource": [],
+                    "lastGreen": false
+                }
+            },
+            {
+                "sha": "5cd31c6bfdb364255504b44ca97ca98084f40c0e",
+                "subject": "fix(musickeyboard): clear each chord key when its own tone ends (#11710)",
+                "distance": 28,
+                "replayable": false,
+                "evidence": {
+                    "failingTests": [],
+                    "relatedImplementation": [],
+                    "sharedSource": [],
+                    "lastGreen": false
+                }
+            },
+            {
+                "sha": "b39acf6f6b8453133350e2fbe068cbc8a2daf6c4",
+                "subject": "fix(graphics): run Background and Set font in order inside a Note (#11712)",
+                "distance": 29,
+                "replayable": false,
+                "evidence": {
+                    "failingTests": [],
+                    "relatedImplementation": [],
+                    "sharedSource": [],
+                    "lastGreen": false
+                }
+            },
+            {
+                "sha": "132cb35cde56cd4abe587933c5731968e94ed7b2",
+                "subject": "fix(volume): end set synth volume with the clamp around it (#11691)",
+                "distance": 30,
+                "replayable": false,
+                "evidence": {
+                    "failingTests": [],
+                    "relatedImplementation": [],
+                    "sharedSource": [],
+                    "lastGreen": false
+                }
+            }
+        ]
+    },
+    "background": [],
+    "firstState": "214ca3974e9b264ab239bd7d38e29379f2469681"
+}
