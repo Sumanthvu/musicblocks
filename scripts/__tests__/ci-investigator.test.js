@@ -10,6 +10,7 @@ const {
     discoverIncident,
     classify,
     matchCiFailures,
+    summarizeCause,
     propertyReferences,
     rankCandidates,
     selectCandidate,
@@ -210,5 +211,47 @@ describe("automatic investigation entry points", () => {
         } finally {
             request.mockRestore();
         }
+    });
+});
+
+describe("maintainer cause summary", () => {
+    const report = {
+        incident: { first: "a".repeat(40), second: "b".repeat(40) },
+        changes: { first: { pullRequest: 123 }, second: { pullRequest: 456 } },
+        results: [{ name: "combined", manifest: { failures: [{}, {}] } }],
+        sourceHints: [{ property: "exampleProperty" }],
+        ciEvidence: { exact: true, expectedCount: 2 }
+    };
+
+    it("explains a reproduced interaction using actual property references and PR links", () => {
+        const summary = summarizeCause({ ...report, verdict: "interaction-reproduced" }).join(" ");
+        expect(summary).toContain("[PR #123](https://github.com/sugarlabs/musicblocks/pull/123)");
+        expect(summary).toContain("[PR #456](https://github.com/sugarlabs/musicblocks/pull/456)");
+        expect(summary).toContain("exampleProperty");
+        expect(summary).toContain("2 test failures");
+        expect(summary).toContain("potential source");
+        expect(summary).toContain("2 original CI failure fingerprints matched");
+    });
+
+    it("describes an independently reproduced failure without claiming an interaction", () => {
+        const summary = summarizeCause({ ...report, verdict: "second-alone-reproduces" }).join(" ");
+        expect(summary).toContain("independently reproduced");
+        expect(summary).not.toContain("exampleProperty");
+    });
+
+    it("acknowledges inconclusive evidence and supports commits without PR numbers", () => {
+        const summary = summarizeCause({
+            ...report,
+            verdict: "inconclusive",
+            ciEvidence: { exact: false }
+        }).join(" ");
+        expect(summary).toContain("insufficient");
+        expect(summary).toContain("did not match completely");
+        const fallback = summarizeCause({
+            ...report,
+            changes: undefined,
+            verdict: "first-alone-reproduces"
+        }).join(" ");
+        expect(fallback).toContain("commit/" + report.incident.first);
     });
 });
