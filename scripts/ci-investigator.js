@@ -397,12 +397,109 @@ function findSourceHints(repo, incident) {
     return hints;
 }
 
+function describeChange(repo, sha) {
+    const subject = git(repo, ["show", "-s", "--format=%s", sha]);
+    const match = subject.match(/\(#(\d+)\)\s*$/);
+    return { sha, pullRequest: match ? Number(match[1]) : null };
+}
+
+function changeLink(change, sha) {
+    if (change?.pullRequest) {
+        return (
+            "[PR #" +
+            change.pullRequest +
+            "](https://github.com/sugarlabs/musicblocks/pull/" +
+            change.pullRequest +
+            ")"
+        );
+    }
+    return (
+        "[Commit " +
+        sha.slice(0, 12) +
+        "](https://github.com/sugarlabs/musicblocks/commit/" +
+        sha +
+        ")"
+    );
+}
+
+function summarizeCause(report) {
+    const first = changeLink(report.changes?.first, report.incident.first);
+    const second = changeLink(report.changes?.second, report.incident.second);
+    const failures =
+        report.results.find(result => result.name === "combined")?.manifest?.failures || [];
+    const count = failures.length;
+    const tests = count === 1 ? "one test failure" : count + " test failures";
+    const lines = [];
+    switch (report.verdict) {
+        case "interaction-reproduced":
+            for (const hint of report.sourceHints || []) {
+                lines.push(
+                    first +
+                        " removed runtime references to the `" +
+                        hint.property +
+                        "` property. " +
+                        second +
+                        " added test references to that same property."
+                );
+            }
+            lines.push(
+                first +
+                    " and " +
+                    second +
+                    " passed the selected tests independently, but combining them reproduced " +
+                    tests +
+                    "."
+            );
+            lines.push(
+                "The interaction is reproduced. " +
+                    (report.sourceHints?.length
+                        ? "The property references suggest a potential source of the failure."
+                        : "The exact source-level cause still needs investigation.")
+            );
+            break;
+        case "first-alone-reproduces":
+        case "second-alone-reproduces": {
+            const failing = report.verdict === "first-alone-reproduces" ? first : second;
+            const passing = report.verdict === "first-alone-reproduces" ? second : first;
+            lines.push(
+                failing +
+                    " independently reproduced the combined-state failure evidence. " +
+                    passing +
+                    " passed the selected tests. The failing change is the primary candidate for investigation."
+            );
+            break;
+        }
+        case "baseline-failing":
+            lines.push(
+                "The selected tests already failed before either change was applied. Earlier history requires investigation."
+            );
+            break;
+        case "failure-not-reproduced":
+            lines.push(
+                "The combined changes passed the selected tests during replay. The original failure may depend on other conditions."
+            );
+            break;
+        default:
+            lines.push("The available replay evidence is insufficient to identify a likely cause.");
+    }
+    if (report.ciEvidence?.exact) {
+        lines.push(
+            "All " + report.ciEvidence.expectedCount + " original CI failure fingerprints matched."
+        );
+    } else if (report.ciEvidence) {
+        lines.push("The original CI failure fingerprints did not match completely.");
+    }
+    return lines;
+}
 function formatReport(report) {
     const lines = [
         "# CI incident replay",
         "",
         "Verdict: **" + report.verdict + "**",
         "",
+        "## Potential failure cause",
+        "",
+        ...summarizeCause(report).flatMap(line => [line, ""]),
         "Node: " + report.nodeVersion,
         "First candidate: " + report.incident.first,
         "Second candidate: " + report.incident.second,
@@ -711,6 +808,10 @@ async function main(args = process.argv.slice(2)) {
         verdict,
         ciEvidence,
         sourceHints,
+        changes: {
+            first: describeChange(repo, incident.first),
+            second: describeChange(repo, incident.second)
+        },
         results
     };
     const reportFile = path.join(runDir, "report.json");
@@ -734,6 +835,7 @@ module.exports = {
     propertyReferences,
     findSourceHints,
     formatReport,
+    summarizeCause,
     discoverIncident,
     rankCandidates,
     selectCandidate,
